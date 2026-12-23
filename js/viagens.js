@@ -30,16 +30,36 @@ function ligarCidade(inp, caixa) {
   inp.onblur = () => { if (!inp.cidade && itens.length && norm(inp.value)) { const unica = itens.filter((c) => c.chave === norm(inp.value)); if (unica.length === 1) escolher(unica[0]); } fechar(); };
 }
 
+// convite: quem registrou chama o colega; o colega confirma aqui e a viagem entra no nome dele
+const LINK_HUB = location.origin + location.pathname;
+function chamarColega(v) {
+  const t = `Oi, ${primeiro(v.dupla_nome)}! Registrei no Hub de Diárias que vamos dividir o quarto em ${v.cidade}/${v.uf}, de ${diaMes(v.entrada)} a ${diaMes(v.saida)}. Entra lá e confirma: ${LINK_HUB}`;
+  return `<div class="contatos"><a class="btn" target="_blank" rel="noopener" href="https://teams.microsoft.com/l/chat/0/0?users=${encodeURIComponent(v.dupla_email)}&message=${encodeURIComponent(t)}">${ic('brand-teams')} Lembrar no Teams</a>
+    <a class="btn btn-verde" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(t)}">${ic('brand-whatsapp')} WhatsApp</a></div>`;
+}
+const conviteHTML = (c) => `<article class="convite-dupla detalhe" data-conv="${c.id}"><div class="mini">${arteSVG(c, '40 150 220 204')}</div><div class="cd-txt"><h2>${esc(primeiro(c.nome))} quer confirmar a dupla com você</h2>
+    <p><b>${esc(c.cidade)}/${esc(c.uf)}</b>, ${periodo(c.entrada, c.saida)}${c.hotel ? ` · ${esc(c.hotel)}` : ''}</p><p class="muted">${esc(c.nome)}, ${esc(c.gerencia)}, ${esc(c.base)}. Ao confirmar, a viagem já entra no seu nome.</p></div>
+    <div class="cd-bt"><button class="btn btn-primario" data-r="sim">Confirmar dupla</button><button class="btn" data-r="nao">Recusar</button></div></article>`;
+function ligarConvites(lista) {
+  $$('[data-conv]').forEach((el) => { const c = lista.find((x) => x.id === Number(el.dataset.conv));
+    $('[data-r=sim]', el).onclick = (e) => comBotao(e.currentTarget, async () => { const v = await rpc('dv_responder_convite', { p_viagem: c.id, p_aceita: true }); App.sel = v.id; Cena.abrir(v); await esperar(1100); if ($('.cena')) Cena.match(v); });
+    $('[data-r=nao]', el).onclick = () => {
+      const m = abrirModal({ titulo: 'Recusar convite?', corpo: `<p style="margin-bottom:12px">${esc(primeiro(c.nome))} fica sem dupla em ${esc(c.cidade)}/${esc(c.uf)}, recebe um aviso e volta para a procura.</p>`, rodape: '<button type="button" class="btn" data-fechar>Voltar</button><button class="btn btn-perigo">Recusar convite</button>' });
+      m.onsubmit = (e) => { e.preventDefault(); comBotao(e.submitter, async () => { await rpc('dv_responder_convite', { p_viagem: c.id, p_aceita: false }); m.fechar(); await rotear(); toast('Convite recusado.'); }, m.erro); };
+    }; });
+}
+
 // tudo sobre a viagem escolhida no carrossel
 function detalhe(v) {
   const m = v.match; const comecou = v.entrada < hojeISO();
   let dupla;
   if (m) dupla = `<div class="colega"><div class="ini">${esc(iniciais(m.nome))}</div><div><b>${esc(m.nome)}</b><span class="muted">${esc(m.gerencia)}, ${esc(m.base)}</span></div></div>
       <dl class="ficha">${m.entrada !== v.entrada || m.saida !== v.saida ? `<dt>Fica de</dt><dd>${diaMes(m.entrada)} a ${diaMes(m.saida)}, ${plural(m.noites, 'noite', 'noites')} com você</dd>` : ''}<dt>Hotel ${App.eu.sexo === 'F' ? 'dela' : 'dele'}</dt><dd>${textoHotel(m)}</dd></dl>${linksContato(m, v)}`;
+  else if (v.convite) dupla = `<div class="colega"><div class="ini">${esc(iniciais(v.dupla_nome))}</div><div><b>${esc(v.dupla_nome)}</b><span class="muted">Falta confirmar o convite</span></div></div><p class="ajuda" style="margin:12px 0">O convite aparece quando ${esc(primeiro(v.dupla_nome))} entra no Hub com o e-mail ${esc(v.dupla_email)}.</p>${chamarColega(v)}`;
   else if (v.status === 'dupla') dupla = `<div class="colega"><div class="ini">${esc(iniciais(v.dupla_nome))}</div><div><b>${esc(v.dupla_nome)}</b><span class="muted">Já era sua dupla</span></div></div>`;
   else if (comecou) dupla = '<p class="muted">A viagem começou sem dupla.</p>';
   else dupla = v.parecidas.length ? `<p class="rot">Colegas em datas parecidas</p>${listaParecidas(v)}` : '<p class="muted">Avisamos você quando alguém marcar as mesmas datas.</p>';
-  const tag = m ? `<span class="tag t-ok">${ic('users')} Dupla confirmada</span>` : v.status === 'dupla' ? `<span class="tag t-blue">${ic('users')} Já tem dupla</span>` : comecou ? '<span class="tag t-gray">Sem dupla</span>' : `<span class="tag t-gold">${ic('search')} Procurando dupla</span>`;
+  const tag = m ? `<span class="tag t-ok">${ic('users')} Dupla confirmada</span>` : v.convite ? `<span class="tag t-gold">${ic('hourglass')} Aguardando a dupla</span>` : v.status === 'dupla' ? `<span class="tag t-blue">${ic('users')} Já tem dupla</span>` : comecou ? '<span class="tag t-gray">Sem dupla</span>' : `<span class="tag t-gold">${ic('search')} Procurando dupla</span>`;
   return `${tag}<h3>${esc(v.cidade)}/${esc(v.uf)}</h3><p class="quando">${dataBR(v.entrada)} a ${dataBR(v.saida)}</p>
     <div class="hotel">${ic('building')}<span>${v.hotel ? `${esc(v.hotel)} <span class="muted">(${v.hotel_reservado ? 'já reservado' : 'pretendo ficar'})</span>` : 'Hotel ainda não informado'}</span><button class="link-btn" data-ac="hotel">${v.hotel ? 'Alterar' : 'Informar'}</button></div>
     <div class="bloco-dupla">${dupla}</div>
@@ -67,18 +87,20 @@ function ligarCarrossel(lista) {
 }
 
 async function telaViagens(alvo) {
-  App.viagens = await rpc('dv_minhas');
+  const [minhas, convites] = await Promise.all([rpc('dv_minhas'), rpc('dv_convites').catch((e) => { console.error(e); return []; })]);
+  App.viagens = minhas;
   const hoje = hojeISO(); const atuais = App.viagens.filter((v) => v.saida >= hoje); const antigas = App.viagens.filter((v) => v.saida < hoje).reverse();
   const novo = atuais.find((v) => v.match && !v.visto); if (novo) App.sel = novo.id;
-  alvo.innerHTML = `<section class="registro"><div class="reg-form"><h1>Para onde você vai, ${esc(primeiro(App.eu.nome))}?</h1><p>Registre toda viagem com diária, mesmo quando já tiver com quem dividir o quarto.</p>
+  alvo.innerHTML = `${convites.map(conviteHTML).join('')}<section class="registro"><div class="reg-form"><h1>Para onde você vai, ${esc(primeiro(App.eu.nome))}?</h1><p>Registre toda viagem com diária, mesmo quando já tiver com quem dividir o quarto.</p>
     <div class="modo" role="group" aria-label="Situação da dupla"><button type="button" data-modo="procurar" aria-pressed="true">${ic('search')} Procurar dupla</button><button type="button" data-modo="tenho" aria-pressed="false">${ic('users')} Já tenho dupla</button></div>
     <form class="barra" id="reg" novalidate><div class="campo cid"><label for="cidade">Cidade de destino</label><input class="input" id="cidade" role="combobox" aria-expanded="false" aria-controls="l-cid" aria-autocomplete="list" autocomplete="off" placeholder="Digite e escolha na lista"><div class="lista-cid hidden" id="l-cid" role="listbox"></div></div>
       <div class="campo"><label for="entrada">Entrada</label><input class="input" type="date" id="entrada" min="${hoje}"></div><div class="campo"><label for="saida">Saída</label><input class="input" type="date" id="saida" min="${somaDias(hoje, 1)}"></div>
-      <div class="extra hidden"><div class="campo"><label for="dn">Nome da dupla</label><input class="input" id="dn" maxlength="120" autocomplete="off"></div><div class="campo"><label for="de">E-mail da dupla (opcional)</label><input class="input" type="email" id="de" autocomplete="off" placeholder="nome@${esc(CONFIG.DOMINIO_EMAIL)}"></div><div class="campo"><label for="dh">Hotel (opcional)</label><input class="input" id="dh" maxlength="120" autocomplete="off"></div></div>
+      <div class="extra hidden"><div class="campo"><label for="dn">Nome da dupla</label><input class="input" id="dn" maxlength="120" autocomplete="off"></div><div class="campo"><label for="de">E-mail da dupla</label><input class="input" type="email" id="de" autocomplete="off" placeholder="nome@${esc(CONFIG.DOMINIO_EMAIL)}"></div><div class="campo"><label for="dh">Hotel (opcional)</label><input class="input" id="dh" maxlength="120" autocomplete="off"></div><p class="ajuda">Só um de vocês registra. Com o e-mail, seu colega recebe o convite e, ao confirmar, a viagem entra no nome dele também. Sem e-mail, fica só o nome registrado.</p></div>
       <button class="btn btn-primario btn-grande" id="reg-ok">Buscar dupla</button></form><div id="reg-erro"></div></div><div class="previa" id="previa" aria-hidden="true"></div></section>
     <div class="tit"><h2>Minhas viagens</h2></div>${atuais.length ? `<section class="minhas"><div class="carrossel"><div class="palco" id="palco" role="group" aria-label="Minhas viagens">${atuais.map((v) => `<div class="item" role="button" aria-label="${esc(v.cidade)}, ${diaMes(v.entrada)} a ${diaMes(v.saida)}">${bilhete(v)}</div>`).join('')}</div>
       ${atuais.length > 1 ? `<div class="nav-c"><button class="seta-c" id="c-ant" aria-label="Viagem anterior">${ic('arrow-left')}</button><span id="pontos">${atuais.map(() => '<i></i>').join('')}</span><button class="seta-c" id="c-prox" aria-label="Próxima viagem">${ic('arrow-right')}</button></div>` : ''}</div><div class="detalhe" id="detalhe" aria-live="polite"></div></section>` : '<div class="vazio">Você ainda não tem viagem marcada. Preencha o bilhete acima para registrar a próxima.</div>'}
     ${antigas.length ? `<div class="tit"><h2>Viagens anteriores</h2></div><div class="antigas">${antigas.map((v) => `<div class="antiga"><div class="mini">${arteSVG(v, '40 150 220 204')}</div><div><b>${esc(v.cidade)}/${esc(v.uf)}</b><span>${periodo(v.entrada, v.saida)}</span><span>${v.match || v.dupla_nome ? `Com ${esc(v.match?.nome || v.dupla_nome)}` : 'Sem dupla'}${v.hotel ? ` · ${esc(v.hotel)}` : ''}</span></div></div>`).join('')}</div>` : ''}`;
+  ligarConvites(convites);
   if (atuais.length) ligarCarrossel(atuais);
   // o bilhete ao lado se preenche junto com o formulário
   const previa = () => { const c = $('#cidade').cidade; const e = $('#entrada').value; const s = $('#saida').value; $('#previa').innerHTML = bilhete({ cidade: c?.nome || 'Seu destino', uf: c?.uf || '', cidade_cod: c?.cod, entrada: s > e ? e : '', saida: s > e ? s : '', dupla_nome: modo === 'tenho' ? $('#dn').value.trim() : '' }); };
@@ -99,7 +121,7 @@ async function telaViagens(alvo) {
     if ($('#de').value && !$('#de').checkValidity()) { $('#de').focus(); return erro('Confira o e-mail da dupla.'); }
     const p = { cidade_cod: c.cod, cidade: c.nome, uf: c.uf, entrada, saida, ja_tem_dupla: tem, ...(tem ? { dupla_nome: $('#dn').value, dupla_email: $('#de').value, hotel: $('#dh').value } : {}) };
     comBotao($('#reg-ok'), async () => {
-      if (tem) { const v = await rpc('dv_registrar', { p }); App.sel = v.id; if (v.match) { Cena.abrir(v); await esperar(60); return Cena.match(v); } await rotear(); return toast('Viagem registrada com a sua dupla.'); }
+      if (tem) { const v = await rpc('dv_registrar', { p }); App.sel = v.id; if (v.match) { Cena.abrir(v); await esperar(60); return Cena.match(v); } await rotear(); return toast(v.convite ? `Viagem registrada. Falta ${primeiro(v.dupla_nome)} confirmar.` : 'Viagem registrada com a sua dupla.'); }
       Cena.abrir({ cidade: c.nome, uf: c.uf, cidade_cod: c.cod, entrada, saida });
       try { const [v] = await Promise.all([rpc('dv_registrar', { p }), esperar(matchMedia('(prefers-reduced-motion: reduce)').matches ? 300 : 2600)]); App.sel = v.id; if (v.match) Cena.match(v); else await Cena.semMatch(v); } catch (x) { Cena.fechar(); throw x; }
     }, erro);
@@ -108,7 +130,7 @@ async function telaViagens(alvo) {
   if (novo && !$('.cena')) { await rpc('dv_visto', { p_viagem: novo.id }); novo.visto = true; Cena.abrir(novo); await esperar(1200); if ($('.cena')) Cena.match(novo); }
 }
 
-const camposDupla = () => `<div class="campo"><label for="mn">Nome da dupla</label><input class="input" id="mn" name="nome" maxlength="120" autocomplete="off"></div><div class="campo"><label for="me">E-mail da dupla (opcional)</label><input class="input" id="me" name="email" type="email" autocomplete="off" placeholder="nome@${esc(CONFIG.DOMINIO_EMAIL)}"></div>`;
+const camposDupla = () => `<div class="campo"><label for="mn">Nome da dupla</label><input class="input" id="mn" name="nome" maxlength="120" autocomplete="off"></div><div class="campo"><label for="me">E-mail da dupla, para enviar o convite</label><input class="input" id="me" name="email" type="email" autocomplete="off" placeholder="nome@${esc(CONFIG.DOMINIO_EMAIL)}"></div>`;
 async function acaoViagem(ac, v) {
   if (ac === 'agendas') return Agendas.abrir(v);
   const fecha = '<button type="button" class="btn" data-fechar>Voltar</button>'; const onde = `${v.cidade}/${v.uf}, ${diaMes(v.entrada)} a ${diaMes(v.saida)}`;
@@ -126,7 +148,7 @@ async function acaoViagem(ac, v) {
     m.onsubmit = (e) => { e.preventDefault(); comBotao(e.submitter, async () => {
       const acao = podeProcurar ? m.acao.value : 'tenho'; if (acao === 'tenho' && !m.nome.value.trim()) throw new Error('Informe o nome de quem divide o quarto com você.');
       const r = await rpc('dv_dupla', { p_viagem: v.id, p_acao: acao, p_nome: m.nome.value, p_email: m.email.value }); m.fechar();
-      if (r.match) { Cena.abrir(r); await esperar(acao === 'procurar' ? 1500 : 60); Cena.match(r); } else { await rotear(); toast(acao === 'procurar' ? 'Sua viagem voltou para a procura.' : 'Dupla registrada.'); }
+      if (r.match) { Cena.abrir(r); await esperar(acao === 'procurar' ? 1500 : 60); Cena.match(r); } else { await rotear(); toast(acao === 'procurar' ? 'Sua viagem voltou para a procura.' : r.convite ? `Falta ${primeiro(r.dupla_nome)} confirmar o convite.` : 'Dupla registrada.'); }
     }, m.erro); };
   }
 }

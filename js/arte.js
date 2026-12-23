@@ -60,7 +60,7 @@ function bilhete(v, { selo = '' } = {}) {
   const eu = App.eu ? iniciais(App.eu.nome) : (v.eu || '');
   const tam = v.cidade.length > 20 ? 'g3' : v.cidade.length > 12 ? 'g2' : '';
   return `<div class="bil" style="--ceu:${ceuDe(v)}"><div class="bil-arte">${arteSVG(v)}<div class="bil-txt"><b class="${tam}">${esc(v.cidade)}</b><span>${v.entrada && v.saida ? `${esc(v.uf)} · ${plural(noitesEntre(v.entrada, v.saida), 'noite', 'noites')}` : esc(v.uf || 'Escolha a cidade e as datas')}</span></div>${selo}${v.match ? carimbo() : ''}</div>
-    <div class="bil-pe"><div><small>Datas</small><b>${v.entrada && v.saida ? periodo(v.entrada, v.saida) : '—'}</b></div><div class="vagas"><i>${esc(eu)}</i><i class="${dupla ? 'v2' : 'vz'}">${dupla ? esc(iniciais(dupla)) : '?'}</i></div></div></div>`;
+    <div class="bil-pe"><div><small>Datas</small><b>${v.entrada && v.saida ? periodo(v.entrada, v.saida) : '—'}</b></div><div class="vagas"><i>${esc(eu)}</i><i class="${dupla && !v.convite ? 'v2' : 'vz'}">${dupla ? esc(iniciais(dupla)) : '?'}</i></div></div></div>`;
 }
 
 /* ---------- vidro líquido: a borda do botão desvia o que está atrás, como uma lente ----------

@@ -28,7 +28,7 @@ const Cena = {
     $('.meia.ele .g', c).textContent = iniciais(m.nome); $('.meia.ele .n', c).textContent = primeiro(m.nome);
     c.className = 'cena unida fresca';
     const outras = m.entrada !== v.entrada || m.saida !== v.saida;
-    this.texto('Deu match!', `${esc(primeiro(m.nome))} também vai para ${esc(v.cidade)}. ${outras ? `Vocês coincidem em ${plural(m.noites, 'noite', 'noites')}.` : 'Mesmas datas que você.'}`);
+    this.texto(m.tipo === 'combinada' ? 'Dupla confirmada!' : 'Deu match!', `${esc(primeiro(m.nome))} também vai para ${esc(v.cidade)}. ${outras ? `Vocês coincidem em ${plural(m.noites, 'noite', 'noites')}.` : 'Mesmas datas que você.'}`);
     $('#cena-painel').innerHTML = `<div class="painel-cena"><div class="colega"><div class="ini">${esc(iniciais(m.nome))}</div><div><b style="font-size:18px">${esc(m.nome)}</b><span class="muted">${esc(m.gerencia)}, ${esc(m.base)}</span></div></div>
       <dl class="ficha"><dt>Fica de</dt><dd>${dataBR(m.entrada)} a ${dataBR(m.saida)}</dd><dt>Hotel</dt><dd>${textoHotel(m)}</dd><dt>Telefone</dt><dd>${esc(fone(m.telefone))}</dd><dt>E-mail</dt><dd>${esc(m.email)}</dd></dl>
       ${linksContato(m, v)}<p class="ajuda" style="margin-top:12px">Combinem o hotel e reservem juntos um quarto duplo.</p><div class="cena-pe"><button class="btn btn-primario" id="c-ok">Ver minhas viagens</button></div></div>`;
